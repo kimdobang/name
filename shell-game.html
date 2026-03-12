@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>야바위 게임</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  @keyframes shimmer { 0%{background-position:0% 50%} 50%{background-position:100% 50%} 100%{background-position:0% 50%} }
+  @keyframes neonPulse { 0%,100%{opacity:1;text-shadow:0 0 8px #ff0,0 0 20px #ff0,0 0 40px #ff8c00} 50%{opacity:.6;text-shadow:0 0 4px #ff0,0 0 10px #ff8c00} }
+  @keyframes bulbOn { 0%,100%{opacity:1;box-shadow:0 0 8px 3px currentColor} 50%{opacity:.2;box-shadow:none} }
+  @keyframes slotSpin { 0%{transform:translateY(0)} 100%{transform:translateY(-800%)} }
+  @keyframes leverPull { 0%{transform:rotate(0deg)} 40%{transform:rotate(40deg)} 100%{transform:rotate(0deg)} }
+  @keyframes scrollTicker { 0%{transform:translateX(100vw)} 100%{transform:translateX(-100%)} }
+  @keyframes rouletteSpin { 0%{transform:rotate(0deg)} 100%{transform:rotate(360deg)} }
+  @keyframes floatY { 0%,100%{transform:translateY(0px) rotate(var(--rot,0deg))} 50%{transform:translateY(-18px) rotate(var(--rot,0deg))} }
+  @keyframes chipFloat { 0%,100%{transform:translateY(0) rotate(var(--rot,0deg))} 50%{transform:translateY(-14px) rotate(var(--rot,0deg))} }
+  @keyframes cardFan { 0%,100%{transform:rotate(var(--rot,0deg)) translateY(0)} 50%{transform:rotate(var(--rot,0deg)) translateY(-8px)} }
+  @keyframes coinDrop { 0%{transform:translateY(-40px) rotateY(0deg);opacity:1} 100%{transform:translateY(140px) rotateY(720deg);opacity:0} }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(-10px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes rankPop { 0%{transform:scale(1.3);background:rgba(255,215,0,0.2)} 100%{transform:scale(1);background:transparent} }
+
+  body {
+    background: #000;
+    min-height: 100vh;
+    font-family: 'Segoe UI', sans-serif;
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow-x: hidden;
+    padding-bottom: 50px;
+  }
+
+  .marquee-top { width:100%;background:#0a0a0a;border-bottom:2px solid #222;padding:7px 0;overflow:hidden;position:relative;z-index:10;flex-shrink:0; }
+  .marquee-inner { display:inline-block;white-space:nowrap;animation:scrollTicker 22s linear infinite;font-size:.82rem;font-weight:700;letter-spacing:3px;color:#ffd700; }
+
+  .bg-layer { position:fixed;inset:0;pointer-events:none;z-index:1;overflow:hidden; }
+
+  .roulette { position:absolute;border-radius:50%;border:6px solid #333;display:flex;align-items:center;justify-content:center;animation:rouletteSpin linear infinite;overflow:hidden; }
+  .roulette-inner { width:100%;height:100%;border-radius:50%;background:conic-gradient(#1a0000 0deg,#cc0000 10deg,#1a0000 20deg,#cc0000 30deg,#1a0000 40deg,#cc0000 50deg,#1a0000 60deg,#003300 70deg,#1a0000 80deg,#cc0000 90deg,#1a0000 100deg,#cc0000 110deg,#1a0000 120deg,#003300 130deg,#1a0000 140deg,#cc0000 150deg,#1a0000 160deg,#cc0000 170deg,#1a0000 180deg,#cc0000 190deg,#1a0000 200deg,#003300 210deg,#1a0000 220deg,#cc0000 230deg,#1a0000 240deg,#cc0000 250deg,#1a0000 260deg,#cc0000 270deg,#1a0000 280deg,#003300 290deg,#1a0000 300deg,#cc0000 310deg,#1a0000 320deg,#cc0000 330deg,#1a0000 340deg,#003300 350deg,#1a0000 360deg); }
+  .roulette::after { content:'';position:absolute;width:30%;height:30%;border-radius:50%;background:radial-gradient(circle,#222 60%,#111 100%);border:3px solid #444;z-index:2; }
+  .roulette.big { width:200px;height:200px;border-width:8px;animation-duration:8s;border-color:#444;box-shadow:0 0 30px rgba(255,180,0,.15); }
+  .roulette.med { width:130px;height:130px;animation-duration:6s;animation-direction:reverse; }
+  .roulette.sml { width:80px;height:80px;animation-duration:4s; }
+
+  .chip { position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;animation:chipFloat ease-in-out infinite;box-shadow:0 4px 12px rgba(0,0,0,.5),inset 0 2px 0 rgba(255,255,255,.2); }
+  .chip::after { content:'';position:absolute;width:70%;height:70%;border-radius:50%;border:2px dashed rgba(255,255,255,.35); }
+  .card { position:absolute;background:#fff;border-radius:6px;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 16px rgba(0,0,0,.6);animation:cardFan ease-in-out infinite;border:1px solid #ddd; }
+  .card.red{color:#cc0000}.card.black{color:#111}
+  .card-back { position:absolute;background:#1a0030;border-radius:6px;box-shadow:0 4px 16px rgba(0,0,0,.6);border:2px solid #4a0080;animation:floatY ease-in-out infinite;overflow:hidden; }
+  .card-back::before { content:'';position:absolute;inset:4px;background:repeating-linear-gradient(45deg,#2a0050 0px,#2a0050 2px,#1a0030 2px,#1a0030 8px);border-radius:3px; }
+  .card-back::after { content:'♦';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#6a00b0;font-size:1.6rem; }
+  .floor-glow { position:absolute;bottom:0;left:0;right:0;height:180px;background:radial-gradient(ellipse 80% 100% at 50% 100%,rgba(120,60,0,.12) 0%,transparent 70%);pointer-events:none; }
+
+  .machines { position:fixed;top:0;left:0;right:0;bottom:0;pointer-events:none;z-index:2;display:flex;justify-content:space-between;align-items:center;padding:0 30px; }
+  .slot-machine { width:180px;background:linear-gradient(180deg,#1a0a00 0%,#0d0d0d 50%,#1a0000 100%);border:2px solid #3a2a00;border-radius:18px;padding:14px 10px 16px;display:flex;flex-direction:column;align-items:center;gap:10px;box-shadow:0 0 30px rgba(255,150,0,.12),inset 0 0 30px rgba(0,0,0,.8);position:relative; }
+  .machine-title { font-size:.85rem;font-weight:900;letter-spacing:4px;animation:neonPulse 1.5s ease-in-out infinite;color:#ffd700; }
+  .bulb-row{display:flex;gap:6px}
+  .bulb{width:11px;height:11px;border-radius:50%}
+  .bulb.r{color:#ff3030;background:#ff3030;animation:bulbOn .7s ease-in-out infinite}
+  .bulb.y{color:#ffd700;background:#ffd700;animation:bulbOn .7s ease-in-out infinite .23s}
+  .bulb.g{color:#00ff88;background:#00ff88;animation:bulbOn .7s ease-in-out infinite .46s}
+  .bulb.b{color:#00cfff;background:#00cfff;animation:bulbOn .7s ease-in-out infinite .12s}
+  .reels{display:flex;gap:5px;background:#000;border:1px solid #333;border-radius:8px;padding:5px}
+  .reel-box{width:38px;height:38px;background:#111;border-radius:5px;overflow:hidden;border:1px solid #222;display:flex;align-items:center;justify-content:center}
+  .reel-track{display:flex;flex-direction:column;align-items:center;animation:slotSpin .4s steps(1) infinite;font-size:1.4rem;line-height:1}
+  .reel-box:nth-child(2) .reel-track{animation-delay:.13s}
+  .reel-box:nth-child(3) .reel-track{animation-delay:.26s}
+  .reel-track span{display:block;height:38px;line-height:38px;text-align:center}
+  .coin-slot{width:60px;height:7px;background:#000;border:1px solid #555;border-radius:3px}
+  .payout{font-size:.56rem;color:#888;text-align:center;letter-spacing:1px;line-height:1.8}
+  .payout span{color:#ffd700;font-weight:700}
+  .lever-wrap{position:absolute;right:-22px;top:35px;display:flex;flex-direction:column;align-items:center}
+  .lever-arm{width:7px;height:60px;background:linear-gradient(180deg,#999,#444);border-radius:3px;transform-origin:top center;animation:leverPull 1.3s ease-in-out infinite}
+  .lever-ball{width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ff8080,#cc0000);box-shadow:0 0 8px #ff0000aa;margin-top:-2px}
+  .machine-foot{width:140px;height:10px;background:#2a1a00;border-radius:0 0 8px 8px;border:1px solid #3a2a00;border-top:none}
+
+  .coin{position:fixed;pointer-events:none;z-index:20;font-size:1.4rem;animation:coinDrop 1.3s ease-in forwards}
+
+  /* ── 이름 입력 오버레이 ── */
+  .name-overlay {
+    position:fixed;inset:0;z-index:100;
+    background:rgba(0,0,0,0.85);
+    display:flex;align-items:center;justify-content:center;
+    backdrop-filter:blur(4px);
+  }
+  .name-box {
+    background:#0d0d0d;border:1px solid #2a2a2a;border-radius:20px;
+    padding:40px 50px;text-align:center;
+    box-shadow:0 0 60px rgba(255,180,0,0.1);
+    animation:fadeIn .3s ease;
+    display:flex;flex-direction:column;align-items:center;gap:16px;
+  }
+  .name-box h2 { font-size:1.6rem;color:#ffd700;letter-spacing:3px; }
+  .name-box p { color:#666;font-size:.9rem;letter-spacing:1px; }
+  .name-input {
+    background:#000;border:1px solid #333;border-radius:10px;
+    padding:12px 20px;font-size:1.1rem;color:#fff;
+    outline:none;width:260px;text-align:center;letter-spacing:2px;
+    transition:border-color .2s;
+  }
+  .name-input:focus { border-color:#ffd700; }
+  .name-submit {
+    padding:12px 40px;background:linear-gradient(90deg,#ffd700,#ff8c00);
+    color:#000;border:none;border-radius:50px;font-size:1rem;font-weight:700;
+    cursor:pointer;letter-spacing:2px;
+    transition:transform .15s,box-shadow .15s;
+    box-shadow:0 4px 20px rgba(255,180,0,.3);
+  }
+  .name-submit:hover{transform:translateY(-2px);box-shadow:0 6px 28px rgba(255,180,0,.5)}
+  .name-submit:active{transform:scale(.96)}
+
+  /* ── 랭킹 패널 ── */
+  .ranking-panel {
+    position:fixed;right:20px;top:50%;transform:translateY(-50%);
+    z-index:6;width:180px;
+    background:#0a0a0a;border:1px solid #222;border-radius:16px;
+    padding:16px 14px;
+    box-shadow:0 0 24px rgba(255,180,0,.07);
+  }
+  .ranking-title {
+    font-size:.72rem;font-weight:900;letter-spacing:3px;color:#ffd700;
+    text-align:center;margin-bottom:12px;
+    text-transform:uppercase;
+  }
+  .rank-list { display:flex;flex-direction:column;gap:6px; }
+  .rank-item {
+    display:flex;align-items:center;gap:8px;
+    padding:6px 8px;border-radius:8px;
+    transition:background .3s;
+  }
+  .rank-item.new-entry { animation:rankPop .5s ease forwards; }
+  .rank-item.beaten { background:rgba(255,80,80,0.07);border-radius:8px; }
+  .rank-medal { font-size:1rem;width:22px;text-align:center;flex-shrink:0; }
+  .rank-num { font-size:.7rem;color:#555;width:14px;text-align:center;flex-shrink:0;font-weight:700; }
+  .rank-name { font-size:.82rem;color:#ccc;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+  .rank-name.me { color:#ffd700;font-weight:700; }
+  .rank-score { font-size:.85rem;font-weight:800;color:#ffd700;flex-shrink:0; }
+  .rank-empty { font-size:.75rem;color:#333;text-align:center;padding:10px 0;letter-spacing:1px; }
+
+  /* ── 메인 ── */
+  .main-content { position:relative;z-index:5;display:flex;flex-direction:column;align-items:center;width:100%; }
+  h1 { margin-top:24px;font-size:2.6rem;letter-spacing:5px;color:#ffd700;text-shadow:0 0 12px #ff8c0066; }
+  h1 .emoji { color:initial;-webkit-text-fill-color:initial;background:none; }
+  .subtitle { color:#555;margin-top:4px;font-size:.9rem;letter-spacing:2px; }
+  .player-name-tag { margin-top:6px;font-size:.88rem;color:#888;letter-spacing:2px; }
+  .player-name-tag span { color:#ffd700;font-weight:700; }
+
+  .scoreboard{display:flex;gap:20px;margin:18px 0 8px}
+  .score-box{background:#0d0d0d;border:1px solid #222;border-radius:12px;padding:12px 22px;text-align:center}
+  .score-label{font-size:.7rem;color:#555;letter-spacing:2px;text-transform:uppercase}
+  .score-value{font-size:1.9rem;font-weight:800;color:#ffd700;margin-top:2px}
+  .score-box.best .score-value{color:#ff4e50}
+
+  .level-bar{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+  .level-label{font-size:.78rem;color:#555}
+  .level-dots{display:flex;gap:5px}
+  .dot{width:11px;height:11px;border-radius:50%;background:#1a1a1a;transition:background .3s}
+  .dot.active{background:#ffd700;box-shadow:0 0 7px #ffd700}
+
+  .message{height:36px;font-size:1.15rem;font-weight:700;letter-spacing:1px;margin:8px 0}
+  .message.correct{color:#4eff91;text-shadow:0 0 10px #4eff9188}
+  .message.wrong{color:#ff4e50;text-shadow:0 0 10px #ff4e5088}
+  .message.info{color:#ffd700}
+
+  .game-area{position:relative;width:520px;height:220px;margin:8px 0 18px}
+  .cup-group{position:absolute;bottom:0;width:120px;display:flex;flex-direction:column;align-items:center;cursor:default;user-select:none}
+  .cup-group.clickable{cursor:pointer}
+  .cup-group.clickable:hover .cup-body{filter:brightness(1.35)}
+  .cup-ball{width:36px;height:36px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffe066,#f9a825,#e65100);box-shadow:0 4px 16px rgba(249,180,0,.7),inset 0 -3px 6px rgba(0,0,0,.3);margin-bottom:2px;visibility:hidden}
+  .cup-top{display:flex;flex-direction:column;align-items:center;transition:transform .45s cubic-bezier(.4,0,.2,1)}
+  .cup-group.open .cup-top{transform:translateY(-110px)}
+  .cup-handle{width:80px;height:14px;background:linear-gradient(90deg,#7b1010,#c0392b,#7b1010);border-radius:7px;box-shadow:0 4px 10px rgba(0,0,0,.5)}
+  .cup-body{width:100px;height:110px;background:linear-gradient(160deg,#c0392b,#7b1010);clip-path:polygon(10% 0%,90% 0%,100% 100%,0% 100%);border-radius:0 0 12px 12px;transition:filter .2s;box-shadow:0 8px 24px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.1);position:relative}
+  .cup-body::after{content:'';position:absolute;top:8px;left:12px;right:12px;height:4px;background:rgba(255,255,255,.1);border-radius:2px}
+
+  .btn{padding:13px 42px;font-size:1.05rem;font-weight:700;border:none;border-radius:50px;cursor:pointer;letter-spacing:2px;transition:transform .15s,box-shadow .15s}
+  .btn:active{transform:scale(.96)}
+  .btn-start{background:linear-gradient(90deg,#ffd700,#ff8c00);color:#000;box-shadow:0 4px 20px rgba(255,180,0,.35)}
+  .btn-start:hover{box-shadow:0 6px 30px rgba(255,180,0,.55);transform:translateY(-2px)}
+  .btn-start:disabled{opacity:.35;cursor:not-allowed;transform:none}
+
+  .history-title{font-size:.78rem;color:#444;letter-spacing:3px;text-transform:uppercase;margin-top:10px;margin-bottom:8px}
+  .history-list{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;max-width:520px;margin-bottom:16px}
+  .history-item{padding:4px 13px;border-radius:20px;font-size:.8rem;font-weight:700}
+  .history-item.win{background:rgba(78,255,145,.1);color:#4eff91;border:1px solid #4eff9133}
+  .history-item.lose{background:rgba(255,78,80,.1);color:#ff4e50;border:1px solid #ff4e5033}
+
+  .ticker{position:fixed;bottom:0;left:0;right:0;z-index:10;background:#080808;border-top:1px solid #1a1a1a;padding:6px 0;overflow:hidden}
+  .ticker-inner{display:inline-block;white-space:nowrap;animation:scrollTicker 22s linear infinite;font-size:.78rem;font-weight:700;letter-spacing:3px;color:#ffd700}
+</style>
+</head>
+<body>
+
+<div class="marquee-top">
+  <span class="marquee-inner">🎰 JACKPOT CASINO &nbsp;◆&nbsp; 야바위에 도전하세요! &nbsp;◆&nbsp; 행운을 빌어요 &nbsp;◆&nbsp; 최고 기록을 세워라! &nbsp;◆&nbsp; 🎴 LUCKY DRAW &nbsp;◆&nbsp; 공을 찾아라! &nbsp;◆&nbsp; 🎰 JACKPOT CASINO &nbsp;◆&nbsp; 야바위에 도전하세요! &nbsp;◆&nbsp; 행운을 빌어요 &nbsp;◆&nbsp; 최고 기록을 세워라!</span>
+</div>
+
+<!-- 이름 입력 오버레이 -->
+<div class="name-overlay" id="nameOverlay">
+  <div class="name-box">
+    <h2>🎩 야바위</h2>
+    <p>플레이어 이름을 입력하세요</p>
+    <input class="name-input" id="nameInput" type="text" maxlength="12" placeholder="이름 입력..." autocomplete="off"/>
+    <button class="name-submit" id="nameSubmit" onclick="submitName()">입장하기</button>
+  </div>
+</div>
+
+<!-- 배경 -->
+<div class="bg-layer" id="bgLayer"></div>
+
+<!-- 잭팟 머신 -->
+<div class="machines">
+  <div class="slot-machine">
+    <div class="machine-title">JACKPOT</div>
+    <div class="bulb-row"><div class="bulb r"></div><div class="bulb y"></div><div class="bulb g"></div><div class="bulb b"></div><div class="bulb y"></div><div class="bulb r"></div></div>
+    <div class="reels">
+      <div class="reel-box"><div class="reel-track"><span>🍒</span><span>💎</span><span>7️⃣</span><span>🍋</span><span>⭐</span><span>🍒</span><span>💎</span><span>7️⃣</span><span>🍋</span></div></div>
+      <div class="reel-box"><div class="reel-track"><span>💎</span><span>7️⃣</span><span>🍒</span><span>⭐</span><span>🍋</span><span>💎</span><span>7️⃣</span><span>🍒</span><span>⭐</span></div></div>
+      <div class="reel-box"><div class="reel-track"><span>7️⃣</span><span>🍒</span><span>⭐</span><span>💎</span><span>🍋</span><span>7️⃣</span><span>🍒</span><span>⭐</span><span>💎</span></div></div>
+    </div>
+    <div class="coin-slot"></div>
+    <div class="payout">7️⃣7️⃣7️⃣ <span>JACKPOT</span><br>💎💎💎 <span>500</span><br>⭐⭐⭐ <span>100</span><br>🍒🍒🍒 <span>50</span></div>
+    <div class="machine-foot"></div>
+    <div class="lever-wrap"><div class="lever-arm"></div><div class="lever-ball"></div></div>
+  </div>
+  <div class="slot-machine">
+    <div class="machine-title">JACKPOT</div>
+    <div class="bulb-row"><div class="bulb g"></div><div class="bulb b"></div><div class="bulb r"></div><div class="bulb y"></div><div class="bulb b"></div><div class="bulb g"></div></div>
+    <div class="reels">
+      <div class="reel-box"><div class="reel-track"><span>⭐</span><span>🍋</span><span>💎</span><span>🍒</span><span>7️⃣</span><span>⭐</span><span>🍋</span><span>💎</span><span>🍒</span></div></div>
+      <div class="reel-box"><div class="reel-track"><span>🍋</span><span>⭐</span><span>🍒</span><span>7️⃣</span><span>💎</span><span>🍋</span><span>⭐</span><span>🍒</span><span>7️⃣</span></div></div>
+      <div class="reel-box"><div class="reel-track"><span>💎</span><span>7️⃣</span><span>🍋</span><span>⭐</span><span>🍒</span><span>💎</span><span>7️⃣</span><span>🍋</span><span>⭐</span></div></div>
+    </div>
+    <div class="coin-slot"></div>
+    <div class="payout">7️⃣7️⃣7️⃣ <span>JACKPOT</span><br>💎💎💎 <span>500</span><br>⭐⭐⭐ <span>100</span><br>🍒🍒🍒 <span>50</span></div>
+    <div class="machine-foot"></div>
+    <div class="lever-wrap"><div class="lever-arm"></div><div class="lever-ball"></div></div>
+  </div>
+</div>
+
+<!-- 랭킹 패널 -->
+<div class="ranking-panel" id="rankingPanel">
+  <div class="ranking-title">🏆 랭킹</div>
+  <div class="rank-list" id="rankList"><div class="rank-empty">기록 없음</div></div>
+</div>
+
+<!-- 메인 -->
+<div class="main-content">
+  <h1><span class="emoji">🎩</span> 야바위</h1>
+  <p class="subtitle">공이 어디 있을까요?</p>
+  <p class="player-name-tag" id="playerTag"></p>
+
+  <div class="scoreboard">
+    <div class="score-box"><div class="score-label">현재 연속</div><div class="score-value" id="streak">0</div></div>
+    <div class="score-box best"><div class="score-label">최고 기록</div><div class="score-value" id="best">0</div></div>
+    <div class="score-box"><div class="score-label">총 시도</div><div class="score-value" id="total">0</div></div>
+  </div>
+
+  <div class="level-bar">
+    <span class="level-label">난이도</span>
+    <div class="level-dots" id="levelDots">
+      <div class="dot active"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div>
+    </div>
+  </div>
+
+  <div class="message info" id="message">버튼을 눌러 게임을 시작하세요!</div>
+
+  <div class="game-area">
+    <div class="cup-group" id="cup0" style="left:20px;"><div class="cup-top"><div class="cup-handle"></div><div class="cup-body"></div></div><div class="cup-ball" id="ball0"></div></div>
+    <div class="cup-group" id="cup1" style="left:200px;"><div class="cup-top"><div class="cup-handle"></div><div class="cup-body"></div></div><div class="cup-ball" id="ball1"></div></div>
+    <div class="cup-group" id="cup2" style="left:380px;"><div class="cup-top"><div class="cup-handle"></div><div class="cup-body"></div></div><div class="cup-ball" id="ball2"></div></div>
+  </div>
+
+  <button class="btn btn-start" id="startBtn" onclick="startGame()">게임 시작</button>
+  <div class="history-title" id="histTitle" style="display:none">게임 기록</div>
+  <div class="history-list" id="historyList"></div>
+</div>
+
+<div class="ticker">
+  <span class="ticker-inner">🎰 LUCKY CASINO &nbsp;◆&nbsp; 공을 찾아라! &nbsp;◆&nbsp; 눈을 똑바로 떠요! &nbsp;◆&nbsp; 행운의 여신이 함께하길! &nbsp;◆&nbsp; 최고 기록에 도전! &nbsp;◆&nbsp; 🎴 CARD SHARK &nbsp;◆&nbsp; 🎲 BIG WIN &nbsp;◆&nbsp; 🎰 LUCKY CASINO &nbsp;◆&nbsp; 공을 찾아라!</span>
+</div>
+
+<script>
+// ── 배경 생성 ──
+function buildBg() {
+  const layer = document.getElementById('bgLayer');
+  layer.innerHTML = '';
+  const roulettes = [
+    {cls:'big',x:8,y:15,dur:9},{cls:'big',x:82,y:60,dur:11},
+    {cls:'med',x:5,y:70,dur:6},{cls:'med',x:88,y:20,dur:7},
+    {cls:'sml',x:15,y:88,dur:4},{cls:'sml',x:78,y:85,dur:5},{cls:'sml',x:50,y:90,dur:3.5},
+  ];
+  roulettes.forEach(r => {
+    const el = document.createElement('div');
+    el.className = `roulette ${r.cls}`;
+    el.style.cssText = `left:${r.x}%;top:${r.y}%;animation-duration:${r.dur}s`;
+    el.innerHTML = '<div class="roulette-inner"></div>';
+    layer.appendChild(el);
+  });
+  const chipDefs = [
+    {x:12,y:30,sz:52,bg:'#8B0000',c:'#ff6060',val:'100',dur:4,rot:'-10deg'},
+    {x:85,y:40,sz:58,bg:'#004080',c:'#60b0ff',val:'500',dur:5,rot:'15deg'},
+    {x:6,y:52,sz:44,bg:'#006030',c:'#60ff90',val:'50',dur:3.5,rot:'-5deg'},
+    {x:90,y:72,sz:48,bg:'#6a0070',c:'#e060ff',val:'200',dur:4.5,rot:'8deg'},
+    {x:20,y:78,sz:38,bg:'#804000',c:'#ffb060',val:'25',dur:3,rot:'-20deg'},
+    {x:75,y:15,sz:42,bg:'#003060',c:'#60d0ff',val:'1K',dur:5.5,rot:'12deg'},
+    {x:40,y:85,sz:34,bg:'#500050',c:'#ff80ff',val:'10',dur:2.8,rot:'-8deg'},
+    {x:60,y:10,sz:46,bg:'#005050',c:'#60ffee',val:'250',dur:4.2,rot:'6deg'},
+  ];
+  chipDefs.forEach(c => {
+    const el = document.createElement('div');
+    el.className = 'chip';
+    el.style.cssText = `left:${c.x}%;top:${c.y}%;width:${c.sz}px;height:${c.sz}px;background:radial-gradient(circle at 35% 35%,${c.c}44,${c.bg});border:3px dashed ${c.c}88;color:${c.c};animation-duration:${c.dur}s;--rot:${c.rot};text-shadow:0 0 6px ${c.c};font-size:${c.sz*0.22}px;`;
+    el.textContent = c.val;
+    layer.appendChild(el);
+  });
+  const cardDefs = [
+    {x:3,y:20,rot:'-25deg',suit:'♠',num:'A',red:false,dur:3.5},
+    {x:88,y:30,rot:'20deg',suit:'♥',num:'K',red:true,dur:4},
+    {x:7,y:62,rot:'-15deg',suit:'♣',num:'Q',red:false,dur:3},
+    {x:83,y:55,rot:'30deg',suit:'♦',num:'J',red:true,dur:4.5},
+    {x:2,y:40,rot:'-35deg',suit:'♠',num:'10',red:false,dur:2.8},
+    {x:91,y:65,rot:'10deg',suit:'♥',num:'7',red:true,dur:5},
+    {x:18,y:5,rot:'-20deg',suit:'♦',num:'A',red:true,dur:3.8},
+    {x:72,y:5,rot:'25deg',suit:'♣',num:'K',red:false,dur:4.2},
+  ];
+  cardDefs.forEach(c => {
+    const el = document.createElement('div');
+    el.className = 'card '+(c.red?'red':'black');
+    el.style.cssText = `left:${c.x}%;top:${c.y}%;width:42px;height:58px;--rot:${c.rot};flex-direction:column;gap:1px;font-size:1.1rem;animation-duration:${c.dur}s;`;
+    el.innerHTML = `<span style="font-size:.75rem;font-weight:900;line-height:1">${c.num}</span><span style="font-size:1.3rem;line-height:1">${c.suit}</span>`;
+    layer.appendChild(el);
+  });
+  const backDefs = [
+    {x:10,y:10,rot:'-10deg',w:36,h:50,dur:4,delay:'.5s'},
+    {x:80,y:8,rot:'15deg',w:36,h:50,dur:5,delay:'1s'},
+    {x:5,y:80,rot:'-30deg',w:30,h:42,dur:3.5,delay:'.2s'},
+    {x:85,y:78,rot:'20deg',w:30,h:42,dur:4.5,delay:'.8s'},
+    {x:45,y:4,rot:'5deg',w:32,h:46,dur:3.8,delay:'1.2s'},
+  ];
+  backDefs.forEach(c => {
+    const el = document.createElement('div');
+    el.className = 'card-back';
+    el.style.cssText = `left:${c.x}%;top:${c.y}%;width:${c.w}px;height:${c.h}px;--rot:${c.rot};animation-duration:${c.dur}s;animation-delay:${c.delay};`;
+    layer.appendChild(el);
+  });
+  const glow = document.createElement('div');
+  glow.className = 'floor-glow';
+  layer.appendChild(glow);
+}
+buildBg();
+window.addEventListener('resize', buildBg);
+
+// ── 이름 & 랭킹 ──
+let playerName = '';
+let rankings = [
+  {name:'ShadowAce',  score:999},
+  {name:'LuckyDragon',score:47},
+  {name:'NightFox',   score:31},
+  {name:'IronWolf',   score:22},
+  {name:'StarQueen',  score:15},
+  {name:'BlazePike',  score:11},
+  {name:'CrimsonJay', score:7},
+  {name:'SilverMoon', score:5},
+  {name:'GoldRush',   score:3},
+  {name:'WildCard',   score:1},
+];
+
+function submitName() {
+  const val = document.getElementById('nameInput').value.trim();
+  if (!val) { document.getElementById('nameInput').focus(); return; }
+  playerName = val;
+  // 중복 이름이면 기존 제거
+  rankings = rankings.filter(r => r.name !== playerName);
+  document.getElementById('nameOverlay').style.display = 'none';
+  document.getElementById('playerTag').innerHTML = `플레이어: <span>${playerName}</span>`;
+  renderRanking();
+}
+document.getElementById('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') submitName(); });
+
+function updateRanking(name, score) {
+  if (score === 0) return;
+
+  const prevIdx = rankings.findIndex(r => r.name === name);
+  const prevScore = prevIdx >= 0 ? rankings[prevIdx].score : 0;
+
+  if (prevScore >= score) return; // 기록 갱신 없으면 패스
+
+  if (prevIdx >= 0) rankings[prevIdx].score = score;
+  else rankings.push({name, score});
+
+  // 정렬: 점수 내림차순, 동점이면 플레이어 본인은 뒤로
+  rankings.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    if (a.name === name) return 1;
+    if (b.name === name) return -1;
+    return 0;
+  });
+
+  // 10개 초과 시 잘라내되 플레이어는 무조건 포함
+  if (rankings.length > 10) {
+    const myIdx = rankings.findIndex(r => r.name === name);
+    if (myIdx < 10) {
+      rankings = rankings.slice(0, 10);
+    } else {
+      // 플레이어가 10위 밖: 10위를 제거하고 플레이어 포함
+      const without = rankings.filter(r => r.name !== name).slice(0, 9);
+      without.push(rankings[myIdx]);
+      without.sort((a, b) => {
+        if (b.score !== a.score) return b.score - a.score;
+        if (a.name === name) return 1;
+        if (b.name === name) return -1;
+        return 0;
+      });
+      rankings = without;
+    }
+  }
+
+  // 역전 감지: 이전 점수 이하였던 상대를 현재 점수로 추월 (동점 제외, 엄격히 score 초과)
+  const candidates = rankings.filter(r => r.name !== name && r.score < score && r.score >= prevScore);
+  const beatenName = candidates.length > 0 ? candidates[0].name : null;
+
+  renderRanking(name, score, beatenName);
+}
+
+function renderRanking(updatedName, updatedScore, beatenName) {
+  const list = document.getElementById('rankList');
+  const medals = ['🥇','🥈','🥉'];
+  list.innerHTML = rankings.slice(0, 10).map((r, i) => {
+    const isMe = r.name === playerName;
+    const isNew = r.name === updatedName;
+    const isBeaten = r.name === beatenName;
+    return `<div class="rank-item${isNew?' new-entry':''}${isBeaten?' beaten':''}">
+      ${i < 3 ? `<span class="rank-medal">${medals[i]}</span>` : `<span class="rank-num">${i+1}</span>`}
+      <span class="rank-name${isMe?' me':''}">${r.name}</span>
+      <span class="rank-score">${r.score}</span>
+    </div>`;
+  }).join('');
+
+  // 추월 알림 메시지
+  if (beatenName) {
+    showBeatNotice(beatenName, updatedScore);
+  }
+}
+
+function showBeatNotice(beatenName, score) {
+  let notice = document.getElementById('beatNotice');
+  if (!notice) {
+    notice = document.createElement('div');
+    notice.id = 'beatNotice';
+    notice.style.cssText = `
+      position:fixed;top:80px;left:50%;transform:translateX(-50%);
+      z-index:50;background:#1a1000;border:1px solid #ffd700;
+      border-radius:12px;padding:10px 24px;
+      font-size:.88rem;font-weight:700;letter-spacing:1px;
+      color:#ffd700;text-align:center;
+      box-shadow:0 0 20px rgba(255,215,0,.3);
+      animation:fadeIn .3s ease;
+      pointer-events:none;
+    `;
+    document.body.appendChild(notice);
+  }
+  notice.textContent = `🎉 ${beatenName} 의 기록을 추월했습니다! (${score}연속)`;
+  notice.style.opacity = '1';
+  clearTimeout(notice._t);
+  notice._t = setTimeout(() => { notice.style.transition='opacity .5s'; notice.style.opacity='0'; }, 2800);
+}
+
+// ── 게임 로직 ──
+const cups = [document.getElementById('cup0'), document.getElementById('cup1'), document.getElementById('cup2')];
+const SLOT_X = [20, 200, 380];
+let order=[0,1,2], ballSlot=0, streak=0, best=0, total=0, state='idle', history=[];
+
+function getLevel(){if(streak<2)return 1;if(streak<3)return 2;if(streak<5)return 3;if(streak<7)return 4;return 5;}
+function getShuffleCount(){return 5+getLevel()*3;}
+function getShuffleSpeed(){return Math.max(130,500-getLevel()*70);}
+function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
+function setMsg(t,c){const e=document.getElementById('message');e.textContent=t;e.className='message '+(c||'info');}
+function updateScoreUI(){
+  document.getElementById('streak').textContent=streak;
+  document.getElementById('best').textContent=best;
+  document.getElementById('total').textContent=total;
+  document.querySelectorAll('.dot').forEach((d,i)=>d.classList.toggle('active',i<getLevel()));
+}
+function cupAt(s){return cups[order[s]];}
+function setBallVisible(s,v){document.getElementById('ball'+order[s]).style.visibility=v?'visible':'hidden';}
+function hideAllBalls(){[0,1,2].forEach(i=>document.getElementById('ball'+i).style.visibility='hidden');}
+function openCupAt(s){cupAt(s).classList.add('open');}
+function closeCupAt(s){cupAt(s).classList.remove('open');}
+function closeAllCups(){cups.forEach(c=>c.classList.remove('open'));}
+function setClickable(on){
+  [0,1,2].forEach(s=>{
+    const c=cupAt(s);
+    c.classList.toggle('clickable',on);
+    c.onclick=on?()=>choose(s):null;
+  });
+}
+function resetPositions(){
+  order=[0,1,2];
+  cups.forEach((c,i)=>{c.style.transition='none';c.style.left=SLOT_X[i]+'px';c.classList.remove('open');requestAnimationFrame(()=>c.style.transition='');});
+}
+function spawnCoins(){
+  for(let i=0;i<12;i++){
+    setTimeout(()=>{
+      const coin=document.createElement('div');
+      coin.className='coin'; coin.textContent='🪙';
+      coin.style.left=(25+Math.random()*50)+'%';
+      coin.style.top='35%';
+      coin.style.animationDelay=(Math.random()*.5)+'s';
+      document.body.appendChild(coin);
+      setTimeout(()=>coin.remove(),1800);
+    },i*70);
+  }
+}
+async function startGame(){
+  if(state!=='idle')return;
+  state='showing';
+  document.getElementById('startBtn').disabled=true;
+  setClickable(false);
+  resetPositions();hideAllBalls();closeAllCups();
+  ballSlot=Math.floor(Math.random()*3);
+  setBallVisible(ballSlot,true);
+  setMsg('👀 잘 보세요! 공의 위치를 기억하세요!','info');
+  await sleep(300);
+  openCupAt(ballSlot); await sleep(900);
+  closeCupAt(ballSlot); await sleep(500);
+  hideAllBalls(); await sleep(200);
+  setMsg('섞는 중... 👁️','info');
+  await shuffle();
+  state='choosing';
+  setMsg('🤔 공이 어디 있을까요? 컵을 클릭하세요!','info');
+  setClickable(true);
+}
+async function shuffle(){
+  const count=getShuffleCount(), spd=getShuffleSpeed();
+  for(let s=0;s<count;s++){
+    let a=Math.floor(Math.random()*3),b;
+    do{b=Math.floor(Math.random()*3);}while(b===a);
+    await swapSlots(a,b,spd); await sleep(spd*.15);
+  }
+}
+function swapSlots(sA,sB,dur){
+  return new Promise(res=>{
+    const cA=cupAt(sA),cB=cupAt(sB);
+    const xA=SLOT_X[sA],xB=SLOT_X[sB];
+    cA.style.transition=`left ${dur}ms cubic-bezier(.4,0,.2,1)`;
+    cB.style.transition=`left ${dur}ms cubic-bezier(.4,0,.2,1)`;
+    cA.style.left=xB+'px'; cB.style.left=xA+'px';
+    [order[sA],order[sB]]=[order[sB],order[sA]];
+    if(ballSlot===sA)ballSlot=sB; else if(ballSlot===sB)ballSlot=sA;
+    setTimeout(()=>{cA.style.transition='';cB.style.transition='';res();},dur+40);
+  });
+}
+async function choose(clickedSlot){
+  if(state!=='choosing')return;
+  state='result'; setClickable(false);
+  const isCorrect=(clickedSlot===ballSlot);
+  if(isCorrect) setBallVisible(clickedSlot,true);
+  openCupAt(clickedSlot); await sleep(500);
+  if(!isCorrect){setBallVisible(ballSlot,true);openCupAt(ballSlot);await sleep(400);}
+  await sleep(600);
+  if(isCorrect){
+    if(streak===0) total++;
+    streak++; if(streak>best){ best=streak; updateRanking(playerName, best); }
+    setMsg(`🎉 정답! ${streak}연속 클리어!`,'correct');
+    addHistory(true,streak); spawnCoins();
+  } else {
+    total++; streak=0;
+    setMsg(`❌ 틀렸습니다!`,'wrong');
+    addHistory(false,streak);
+  }
+  updateScoreUI();
+  await sleep(1400);
+  closeAllCups(); await sleep(450); hideAllBalls();
+  state='idle';
+  document.getElementById('startBtn').disabled=false;
+  document.getElementById('startBtn').textContent='다시 시작';
+  setMsg('버튼을 눌러 계속 도전하세요!','info');
+}
+function addHistory(win,s){
+  history.unshift({win,s});
+  if(history.length>20)history.pop();
+  document.getElementById('histTitle').style.display='block';
+  document.getElementById('historyList').innerHTML=history
+    .map(h=>`<span class="history-item ${h.win?'win':'lose'}">${h.win?'✅':'❌'} ${h.win?h.s+'연속':'실패'}</span>`).join('');
+}
+updateScoreUI();
+</script>
+</body>
+</html>
